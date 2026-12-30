@@ -13,6 +13,13 @@ jobs:
         shell: bash
         run: sudo apt-get update && sudo apt-get install -y iverilog
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Compare sensor replay against Verilog
+        run: node test/replay.mjs
+
       # Set Python up and install cocotb
       - name: Setup python
         uses: actions/setup-python@v6

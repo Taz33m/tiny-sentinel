@@ -1,20 +1,23 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
-
 # Tiny Sentinel
 
-Tiny Sentinel is a one-tile hardware sensor-integrity watchdog for Tiny Tapeout. It monitors an 8-bit sensor stream, maintains an adaptive baseline, and flags spike, stuck-at, and slow-drift anomalies in real time using deterministic shift/add logic, small counters, and saturating arithmetic.
+**An 8-bit sensor watchdog in one Tiny Tapeout tile.** Synthesizable Verilog detects sudden jumps, repeated readings and sustained deviation from a reference. A three-bit score tracks recent events and a latch remembers an alarm.
 
-The project demonstrates a practical embedded ASIC block: catching sensor failures directly in silicon before software has to poll, filter, or diagnose the stream.
+[Replay a sensor trace](https://taz33m.github.io/tiny-sentinel/lab/) · [Open the 3D chip](https://taz33m.github.io/tiny-sentinel/) · [Pin map](#pin-map) · [Verification](#verification)
 
-## What It Does
+[![Tiny Sentinel compares the same rising input at clock 10. A frozen reference flags drift while the learning reference stays quiet.](docs/assets/replay.png)](https://taz33m.github.io/tiny-sentinel/lab/)
 
-Tiny Sentinel watches `ui_in[7:0]` as a digital sensor sample. After calibration, it compares each sample against the previous sample and the learned baseline:
+## When does learning hide a fault?
 
-- Sudden jumps raise `spike_detected`.
-- Repeated identical samples raise `stuck_detected`, including repeated zero.
-- Sustained deviation from the baseline raises `drift_detected`.
-- A 3-bit score rises on anomaly events and decays on clean samples.
-- A latch records that an anomaly happened until cleared.
+Start at 80 and add three counts per clock until the input reaches 200. At cycle 10 the sample is **107**. A frozen reference still reads 80. The learning reference has already reached 95. Only the frozen run has exceeded the drift threshold for four consecutive clocks.
+
+| Same 41 samples | Normal mode | Strict mode |
+| --- | --- | --- |
+| Keep learning | No alarm | First alarm at cycle 6 |
+| Freeze after calibration | First alarm at cycle 10 | First alarm at cycle 5 |
+
+[Try the ramp](https://taz33m.github.io/tiny-sentinel/lab/) and step back from cycle 10 to see the drift counter change. Toggle **Strict mode** to find the first alarm under the lower thresholds. **Paste samples** accepts 2–4,096 unsigned bytes separated by commas or whitespace. **Export CSV** saves both runs with per-cycle control bits, counters and output bytes. Samples stay in the browser.
+
+Both runs learn on the first clock. The frozen run also asserts freeze, which takes effect after initialization. The traces show the reference used **before** the clock edge. The physical debug pins expose only the high nibble **after** the update. These are digital simulations, not measurements from fabricated silicon.
 
 ## Pin Map
 
@@ -67,6 +70,30 @@ During a demo, use learn mode for calibration. For detection, deassert learn mod
 
 ## Verification
 
+Run the [replay model](lab/model.mjs) against the actual Verilog with Node.js 22 and Icarus Verilog on your path. From the repository root, run
+
+```sh
+node test/replay.mjs
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Open [the local replay](http://127.0.0.1:8000/lab/). The [comparison](test/replay.mjs) checks **40,948 clocks** across the four examples, threshold boundaries, a ramp sweep and 100 seeded 256-clock traces with changing controls. It compares the entire output byte, debug and direction pins, and internal baseline after every edge. This checks agreement with RTL. It does not measure accuracy on real sensor faults.
+
+### How slow is too slow?
+
+The test sweeps all 255 nonzero integer step sizes upward from 0 and downward from 255. Each sequence ends before it would overflow. The table gives the **first alarm type** by step size in counts per clock. Rising and falling runs produced identical output bytes at every cycle.
+
+| Mode | No alarm | Drift first | Spike first |
+| --- | --- | --- | --- |
+| Normal, learning | 1–3 | 4–23 | 24–255 |
+| Normal, frozen | None | 1–23 | 24–255 |
+| Strict, learning | 1 | 2–11 | 12–255 |
+| Strict, frozen | None | 1–11 | 12–255 |
+
+These boundaries apply to uninterrupted integer ramps with calibration on the first sample. Shorter traces can stop before the persistence counter fills. Noise, clipping or a different starting reference can change the result.
+
+### Hardware tests
+
 The cocotb testbench covers:
 
 - Reset and initialization.
@@ -81,9 +108,12 @@ The cocotb testbench covers:
 - Score decay.
 - Fixed `uio_oe` mapping.
 
-Run:
+With Python 3.11 and Icarus Verilog installed, run
 
 ```sh
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r test/requirements.txt
 cd test
 make -B
 ```

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Tiny Sentinel · Sensor replay</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <svg width="37" height="32" viewBox="0 0 37 32" aria-hidden="true">
+          <path
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            d="M0 17h8l5-13 8 24 6-18 4 7h6"
+          /></svg
+        ><strong>Tiny Sentinel</strong><span class="tag">RTL MODEL</span
+        ><a href="https://taz33m.github.io/tiny-sentinel/">3D chip ↗</a
+        ><a href="https://github.com/Taz33m/tiny-sentinel">GitHub ↗</a>
+      </div>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>Sensor replay</h1>
+        <button id="export">↓ Export CSV</button>
+      </div>
+      <div class="options">
+        <div role="group" aria-label="Signal" id="presets"></div>
+        <button id="custom">Paste samples</button
+        ><label><input type="checkbox" id="strict" /> Strict mode</label>
+      </div>
+      <form hidden>
+        <label for="input"
+          >Paste 2–4,096 integers from 0 to 255, separated by commas or
+          whitespace. Samples stay in this tab.</label
+        ><textarea id="input" rows="3" maxlength="30000"></textarea>
+        <div id="error" role="alert"></div>
+        <button>Load signal</button>
+        <button type="button" id="cancel">Cancel</button>
+      </form>
+      <section aria-label="Signal comparison">
+        <div class="legend">
+          <span>Sample</span><span>Learning</span><span>Frozen</span
+          ><output id="readout"></output>
+        </div>
+        <svg
+          id="chart"
+          role="img"
+          aria-label="Sample values and the two baselines. Alarm tracks below show active cycles."
+        ></svg>
+        <div class="scrub">
+          <button id="prev" aria-label="Previous cycle">←</button
+          ><input
+            id="cycle"
+            type="range"
+            min="1"
+            aria-label="Inspect cycle"
+          /><button id="next" aria-label="Next cycle">→</button>
+        </div>
+      </section>
+      <div id="results" aria-live="polite"></div>
+      <aside>
+        <h2>First alarm</h2>
+        <p id="summary"></p>
+      </aside>
+      <details>
+        <summary>How to read the traces</summary>
+        <p>
+          Both runs start from reset and learn sample 1. Learning keeps updating
+          the reference. Frozen holds that first value. The dashed lines show
+          the reference used for comparison, before the clock edge. Bright
+          blocks show the live alarm bit, including score carryover. Click a
+          trace or use the slider to inspect any cycle.
+        </p>
+        <p id="rules"></p>
+        <p>
+          The score rises by two per event and falls by one on clean cycles,
+          bounded from 0 to 7. An event or a score of at least four sets the
+          live alarm. The latch holds until reset or clear. This replay never
+          pulses clear.
+        </p>
+        <p>
+          These are digital simulations. A real device exposes only the upper
+          four bits of the updated baseline. CSV includes the full internal
+          estimate and output byte for both modes.
+        </p>
+      </details>
+      <footer>
+        8-bit input · one sample per clock
+        <a
+          href="https://github.com/Taz33m/tiny-sentinel/blob/main/test/replay.mjs"
+          >Compare with Verilog ↗</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>
