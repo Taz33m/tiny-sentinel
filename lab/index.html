@@ -36,6 +36,22 @@
         <button id="custom">Paste samples</button
         ><label><input type="checkbox" id="strict" /> Strict mode</label>
       </div>
+      <div id="ramp">
+        <label for="step"
+          >Step <output id="speed" for="step">3</output> / clock</label
+        >
+        <input
+          type="range"
+          min="1"
+          max="30"
+          value="3"
+          id="step"
+          aria-label="Counts per clock"
+        />
+        <button id="direction" aria-label="Falling ramp" aria-pressed="false">
+          ↗ Rising
+        </button>
+      </div>
       <form hidden>
         <label for="input"
           >Paste 2–4,096 integers from 0 to 255, separated by commas or

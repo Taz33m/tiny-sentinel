@@ -63,8 +63,18 @@ export function replay(samples, control) {
   });
 }
 
+// End before we cross the other rail. Clamping could introduce a false
+// repeat when the interval is not a multiple of the chosen step.
+export function ramp(step, falling = false) {
+  if (!Number.isInteger(step) || step < 1 || step > 30)
+    throw new RangeError("Step must be 1–30.");
+  return Array.from({ length: 1 + Math.floor(120 / step) }, (_, i) =>
+    falling ? 200 - step * i : 80 + step * i,
+  );
+}
+
 export const examples = {
-  Ramp: Array.from({ length: 41 }, (_, i) => 80 + 3 * i),
+  Ramp: ramp(3),
   Spike: [80, 81, 79, 80, 82, 81, 126, 80, 79, 82, 80, 81, 79, 80, 78, 79, 81],
   Stuck: [80, 81, 80, 82, 81, ...Array(13).fill(81), 82, 80, 81, 79, 82],
   Borderline: [

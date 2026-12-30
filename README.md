@@ -15,7 +15,9 @@ Start at 80 and add three counts per clock until the input reaches 200. At cycle
 | Keep learning | No alarm | First alarm at cycle 6 |
 | Freeze after calibration | First alarm at cycle 10 | First alarm at cycle 5 |
 
-[Try the ramp](https://taz33m.github.io/tiny-sentinel/lab/) and step back from cycle 10 to see the drift counter change. Toggle **Strict mode** to find the first alarm under the lower thresholds. **Paste samples** accepts 2–4,096 unsigned bytes separated by commas or whitespace. **Export CSV** saves both runs with per-cycle control bits, counters and output bytes. Samples stay in the browser.
+[Try the ramp](https://taz33m.github.io/tiny-sentinel/lab/) and step back from cycle 10 to see the drift counter change. Toggle **Strict mode** to find the first alarm under the lower thresholds. Change **Step** from 3 to 4 counts per clock in normal mode. Learning now raises drift on cycle 12. Select a cycle in **First alarm** to inspect it, then switch from **Rising** to **Falling** to replay the same rate in reverse. Ramps start at 80 or 200 and stop before crossing the opposite endpoint.
+
+**Paste samples** accepts 2–4,096 unsigned bytes separated by commas or whitespace. **Export CSV** saves both runs with per-cycle control bits, counters and output bytes. Samples stay in the browser.
 
 Both runs learn on the first clock. The frozen run also asserts freeze, which takes effect after initialization. The traces show the reference used **before** the clock edge. The physical debug pins expose only the high nibble **after** the update. These are digital simulations, not measurements from fabricated silicon.
 

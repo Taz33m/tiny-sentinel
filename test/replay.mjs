@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { examples, parseSamples, replay } from "../lab/model.mjs";
+import { ramp, examples, parseSamples, replay } from "../lab/model.mjs";
 
 assert.deepEqual(parseSamples("1, 2\n3  255"), [1, 2, 3, 255]);
 for (const bad of [
@@ -18,6 +18,23 @@ for (const bad of [
   "0 ".repeat(4097),
 ])
   assert.throws(() => parseSamples(bad));
+for (let step = 1; step <= 30; step++) {
+  const rise = ramp(step),
+    fall = ramp(step, true);
+  assert.equal(rise.length, 1 + Math.floor(120 / step));
+  assert.deepEqual(
+    fall,
+    rise.map((v) => 280 - v),
+  );
+  assert.ok(rise.at(-1) <= 200 && rise.at(-1) + step > 200);
+  for (const pins of [1, 3, 5, 7]) {
+    assert.deepEqual(
+      replay(rise, pins).map((r) => r.output),
+      replay(fall, pins).map((r) => r.output),
+    );
+  }
+}
+for (const v of [0, 31, NaN, 1.5]) assert.throws(() => ramp(v));
 const vectors = [],
   expected = [];
 function check(samples, controls) {

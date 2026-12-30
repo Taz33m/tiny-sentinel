@@ -1,4 +1,4 @@
-import { examples, parseSamples, replay } from "./model.mjs";
+import { ramp, examples, parseSamples, replay } from "./model.mjs";
 const $ = (id) => document.getElementById(id);
 const slider = $("cycle"),
   chart = $("chart"),
@@ -6,14 +6,29 @@ const slider = $("cycle"),
 let samples, runs, name;
 const labels = ["Learning", "Frozen"];
 const presets = $("presets");
+const step = $("step"),
+  direction = $("direction");
+let falling = false;
+function changeRamp() {
+  $("speed").textContent = step.value;
+  direction.textContent = falling ? "↘ Falling" : "↗ Rising";
+  direction.setAttribute("aria-pressed", falling);
+  load("Ramp", ramp(step.valueAsNumber, falling));
+}
+step.oninput = changeRamp;
+direction.onclick = () => {
+  falling = !falling;
+  changeRamp();
+};
 for (const [key, data] of Object.entries(examples)) {
   const b = document.createElement("button");
   b.textContent = key;
-  b.onclick = () => load(key, data);
+  b.onclick = key === "Ramp" ? changeRamp : () => load(key, data);
   presets.append(b);
 }
 function load(key, data) {
   name = key;
+  $("ramp").hidden = name !== "Ramp";
   samples = data;
   for (const b of presets.children)
     b.setAttribute("aria-pressed", b.textContent === name);
@@ -28,15 +43,28 @@ function compare() {
   runs = [1, 5].map((c) => replay(samples, c + (strict.checked ? 2 : 0)));
   const at = runs.map((run) => run.find((r) => r.alarm)?.cycle);
   slider.value = Math.min(...at.filter(Boolean), samples.length);
-  $("summary").textContent = labels
-    .map(
-      (l, i) =>
-        l +
-        (at[i]
-          ? " first triggers on cycle " + at[i] + "."
-          : " stays quiet for all " + samples.length + " cycles."),
-    )
-    .join(" ");
+  $("summary").replaceChildren();
+  labels.forEach((label, i) => {
+    if (!at[i]) {
+      $("summary").append(
+        label + " stays quiet for all " + samples.length + " cycles. ",
+      );
+      return;
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "cycle " + at[i];
+    button.setAttribute(
+      "aria-label",
+      "Inspect " + label + " alarm at cycle " + at[i],
+    );
+    button.onclick = () => {
+      slider.value = at[i];
+      inspect();
+      slider.focus();
+    };
+    $("summary").append(label + " first triggers on ", button, ". ");
+  });
   $("rules").textContent =
     `Spike requires a jump of at least ${strict.checked ? 12 : 24}. Stuck requires ${strict.checked ? 4 : 8} repeats after the first matching sample. Drift requires an absolute error of at least ${strict.checked ? 8 : 16} on ${strict.checked ? 2 : 4} consecutive non-spiking cycles. A spike resets that count.`;
   draw();
