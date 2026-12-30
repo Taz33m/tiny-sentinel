@@ -1,9 +1,15 @@
-import { ramp, examples, parseSamples, replay } from "./model.mjs";
+import {
+  ramp,
+  examples,
+  parseSamples,
+  audit,
+  roundingExample,
+} from "./model.mjs";
 const $ = (id) => document.getElementById(id);
 const slider = $("cycle"),
   chart = $("chart"),
   strict = $("strict");
-let samples, runs, name;
+let samples, raw, runs, name;
 const labels = ["Learning", "Frozen"];
 const presets = $("presets");
 const step = $("step"),
@@ -29,9 +35,11 @@ for (const [key, data] of Object.entries(examples)) {
 function load(key, data) {
   name = key;
   $("ramp").hidden = name !== "Ramp";
-  samples = data;
+  raw = data;
+  samples = raw.map(Math.round);
   for (const b of presets.children)
     b.setAttribute("aria-pressed", b.textContent === name);
+  $("rounding").setAttribute("aria-pressed", name === "Rounding");
   $("custom").textContent =
     name === "Custom" ? "Edit samples" : "Paste samples";
   $("custom").setAttribute("aria-pressed", name === "Custom");
@@ -40,7 +48,7 @@ function load(key, data) {
   compare();
 }
 function compare() {
-  runs = [1, 5].map((c) => replay(samples, c + (strict.checked ? 2 : 0)));
+  runs = [1, 5].map((c) => audit(raw, c + (strict.checked ? 2 : 0)));
   const at = runs.map((run) => run.find((r) => r.alarm)?.cycle);
   slider.value = Math.min(...at.filter(Boolean), samples.length);
   $("summary").replaceChildren();
@@ -65,6 +73,14 @@ function compare() {
     };
     $("summary").append(label + " first triggers on ", button, ". ");
   });
+  $("audit").hidden = raw.every(Number.isInteger);
+  $("auditTotals").textContent = runs
+    .map((run, j) => {
+      const total = run.filter((r) => r.alarm).length;
+      const kept = run.filter((r) => r.hostAlarm).length;
+      return labels[j] + ": " + total + " → " + kept;
+    })
+    .join("   ·   ");
   $("rules").textContent =
     `Spike requires a jump of at least ${strict.checked ? 12 : 24}. Stuck requires ${strict.checked ? 4 : 8} repeats after the first matching sample. Drift requires an absolute error of at least ${strict.checked ? 8 : 16} on ${strict.checked ? 2 : 4} consecutive non-spiking cycles. A spike resets that count.`;
   draw();
@@ -78,13 +94,19 @@ function draw() {
   const count = samples.length,
     dx = width / count;
   x = (i) => left + dx * (i + 0.5);
-  const lo = Math.max(0, Math.floor((Math.min(...samples) - 5) / 10) * 10),
-    hi = Math.min(255, Math.ceil((Math.max(...samples) + 5) / 10) * 10);
+  const decimal = !$("audit").hidden;
+  $("rawKey").hidden = !decimal;
+  const lo = decimal
+    ? Math.max(0, Math.min(...samples) - 2)
+    : Math.max(0, Math.floor((Math.min(...samples) - 5) / 10) * 10);
+  const hi = decimal
+    ? Math.min(255, Math.max(...samples) + 2)
+    : Math.min(255, Math.ceil((Math.max(...samples) + 5) / 10) * 10);
   y = (v) => 18 + (206 * (hi - v)) / (hi - lo);
   chart.setAttribute("viewBox", `0 0 ${w} 322`);
   let s = "";
   for (let i = 0; i <= 4; i++) {
-    const value = Math.round(lo + ((hi - lo) * i) / 4);
+    const value = lo + ((hi - lo) * i) / 4;
     s += `<path class="grid" d="M${left} ${y(value)}h${width}"/><text x="5" y="${y(value) + 4}">${value}</text>`;
   }
   const ticks = Math.min(count - 1, Math.max(2, Math.floor(width / 86)));
@@ -109,6 +131,7 @@ function draw() {
     });
     s += `<path class="${c}" d="${rects}"/>`;
   });
+  if (decimal) s += line(raw, "raw");
   chart.innerHTML = s + '<g id="cursor"></g>';
   inspect();
 }
@@ -118,6 +141,24 @@ function inspect() {
   $("next").disabled = i === samples.length - 1;
   $("readout").textContent =
     `Cycle ${i + 1} / ${samples.length}  ·  Input ${samples[i]}`;
+  const row = runs[0][i];
+  $("evidence").textContent =
+    "Cycle " +
+    (i + 1) +
+    " · " +
+    raw[i] +
+    " → " +
+    row.sample +
+    " · " +
+    row.repeats +
+    " byte repeats, " +
+    row.identical +
+    " exact repeats" +
+    (row.roundingOnly
+      ? ". Rounding alone meets the stuck threshold."
+      : row.stuck
+        ? ". Stuck confirmed at source precision."
+        : "");
   $("cursor").innerHTML =
     `<path d="M${x(i)} 8V295" stroke="#fff" stroke-opacity=".7"/><path d="M${x(i) - 5} 4h10l-5 7Z" fill="#fff"/><circle cx="${x(i)}" cy="${y(samples[i])}" r="5" fill="white" stroke="#0e1316" stroke-width="2"/>`;
   $("results").innerHTML = runs
@@ -168,11 +209,12 @@ $("next").onclick = () => {
   inspect();
 };
 strict.onchange = compare;
+$("rounding").onclick = () => load("Rounding", roundingExample);
 const form = document.querySelector("form");
 $("custom").onclick = () => {
   form.hidden = false;
   $("error").textContent = "";
-  $("input").value = samples.join(", ");
+  $("input").value = raw.join(", ");
   $("input").select();
 };
 $("cancel").onclick = () => {

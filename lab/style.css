@@ -415,3 +415,45 @@ footer {
     font-size: inherit;
   }
 }
+
+#audit {
+  margin-top: 16px;
+}
+#audit h2 {
+  font-size: 16px;
+}
+#audit p {
+  margin-top: 6px;
+  font-size: 14px;
+}
+#audit #auditTotals {
+  font: 14px/1.8 var(--mono);
+  color: var(--a);
+}
+#audit a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+@media (max-width: 400px) {
+  .options {
+    gap: 6px;
+  }
+  .options label {
+    gap: 3px;
+  }
+  .options button {
+    padding-inline: 6px;
+  }
+}
+
+#rawKey[hidden] {
+  display: none;
+}
+#rawKey::before {
+  border-color: #d6aaff;
+}
+.trace.raw {
+  stroke: #d6aaff;
+  stroke-width: 1.5;
+  stroke-dasharray: none;
+}

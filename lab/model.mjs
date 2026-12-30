@@ -82,13 +82,50 @@ export const examples = {
   ],
 };
 
+// Adjacent values differ, yet the first ten produce the same bus byte.
+export const roundingExample = [
+  72.1, 72.2, 71.9, 72.3, 72.1, 71.8, 72.2, 72.4, 72.1, 71.9, 73, 74, 75, 74,
+  73,
+];
+
 export function parseSamples(text) {
   const parts = text.trim().split(/\s*,\s*|\s+/);
   if (parts.length > 4096 || parts.length < 2)
     throw Error("Enter 2 to 4,096 samples.");
   return parts.map((v, i) => {
-    if (!/^\d+$/.test(v) || Number(v) > 255)
-      throw Error(`Sample ${i + 1} must be an integer from 0 to 255.`);
+    if (!/^\d+(?:\.\d{1,12})?$/.test(v) || Number(v) > 255)
+      throw Error(
+        `Sample ${i + 1} must be 0–255 with up to 12 decimal places.`,
+      );
     return Number(v);
+  });
+}
+
+// Host-side annotation for sources with finer resolution than the bus.
+// Always return the original pin values and latch, even on disputed alarms.
+export function audit(raw, pins) {
+  if (![1, 3, 5, 7].includes(pins))
+    throw Error("Expected fixed learning controls");
+  const limit = pins & 2 ? 4 : 8;
+  const bytes = raw.map((value) => {
+    if (!Number.isFinite(value) || value < 0 || value > 255)
+      throw new RangeError("Reading outside 0–255");
+    return Math.round(value);
+  });
+  let identical = 0,
+    hostScore = 0;
+  return replay(bytes, pins).map((row, i) => {
+    identical = raw[i] === raw[i - 1] ? identical + 1 : 0;
+    const roundingOnly = row.stuck && identical < limit;
+    const event = row.spike || row.drift || (row.stuck && !roundingOnly);
+    hostScore = event ? Math.min(7, hostScore + 2) : Math.max(0, hostScore - 1);
+    return {
+      ...row,
+      raw: raw[i],
+      identical,
+      roundingOnly,
+      hostScore,
+      hostAlarm: event || hostScore >= 4,
+    };
   });
 }

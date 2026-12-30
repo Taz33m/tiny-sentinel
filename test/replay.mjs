@@ -1,10 +1,14 @@
 // From repo root: node test/replay.mjs (requires iverilog and vvp).
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { ramp, examples, parseSamples, replay } from "../lab/model.mjs";
+import { verifyRTL } from "./oracle.mjs";
+import {
+  ramp,
+  examples,
+  parseSamples,
+  audit,
+  roundingExample,
+  replay,
+} from "../lab/model.mjs";
 
 assert.deepEqual(parseSamples("1, 2\n3  255"), [1, 2, 3, 255]);
 for (const bad of [
@@ -13,7 +17,7 @@ for (const bad of [
   "1,,2",
   "1,2,",
   "-2 8",
-  "3.5 2",
+  "3..5 2",
   "2 256",
   "0 ".repeat(4097),
 ])
@@ -35,6 +39,30 @@ for (let step = 1; step <= 30; step++) {
   }
 }
 for (const v of [0, 31, NaN, 1.5]) assert.throws(() => ramp(v));
+assert.deepEqual(parseSamples("72.1, 71.98"), [72.1, 71.98]);
+for (const pins of [1, 3, 5, 7]) {
+  const observed = audit(roundingExample, pins);
+  assert(observed.some((r) => r.stuck && r.roundingOnly));
+  assert(observed.every((r) => !r.hostAlarm));
+  const delay = pins & 2 ? 4 : 8;
+  const exact = audit(Array(10).fill(72.2), pins);
+  assert.equal(
+    exact.findIndex((r) => r.hostAlarm),
+    delay,
+  );
+  const mixed = audit([72.1, 72.2, ...Array(9).fill(72.2)], pins);
+  assert.equal(
+    mixed.findIndex((r) => r.hostAlarm),
+    delay + 1,
+  );
+  const drift = audit(
+    [50, ...Array.from({ length: 12 }, (_, i) => 70.1 + 0.1 * (i % 2))],
+    5,
+  );
+  assert(drift.some((r) => r.drift && r.roundingOnly && r.hostAlarm));
+  for (const data of Object.values(examples))
+    assert(audit(data, pins).every((r) => r.hostAlarm === r.alarm));
+}
 const vectors = [],
   expected = [];
 function check(samples, controls) {
@@ -113,39 +141,4 @@ for (let trial = 0; trial < 100; trial++) {
   const pins = samples.map(() => rand() & 15);
   check(samples, pins);
 }
-const dir = mkdtempSync(join(tmpdir(), "sentinel-"));
-try {
-  const sim = join(dir, "sim");
-  execFileSync("iverilog", [
-    "-g2012",
-    "-s",
-    "replay_tb",
-    "-o",
-    sim,
-    "test/replay_tb.v",
-    ...[
-      "baseline_tracker",
-      "anomaly_detector",
-      "score_accumulator",
-      "tt_um_tazeem_tiny_sentinel",
-    ].map((m) => "src/" + m + ".v"),
-  ]);
-  const lines = execFileSync("vvp", [sim], {
-    input: vectors.join("\n") + "\n",
-    encoding: "utf8",
-  })
-    .trim()
-    .split("\n")
-    .filter((line) => !line.includes("$finish"));
-  assert.equal(lines.length, expected.length);
-  expected.forEach((r, i) =>
-    assert.deepEqual(
-      lines[i].trim().split(/\s+/).map(Number),
-      [r.output, r.base & 240, 240, r.base ?? 0],
-      `vector ${i}: ${JSON.stringify(r)}`,
-    ),
-  );
-  console.log(expected.length, "cycles match RTL");
-} finally {
-  rmSync(dir, { recursive: true, force: true });
-}
+verifyRTL(vectors, expected);

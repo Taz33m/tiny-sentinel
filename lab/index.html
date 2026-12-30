@@ -33,6 +33,7 @@
       </div>
       <div class="options">
         <div role="group" aria-label="Signal" id="presets"></div>
+        <button id="rounding">Rounding</button>
         <button id="custom">Paste samples</button
         ><label><input type="checkbox" id="strict" /> Strict mode</label>
       </div>
@@ -54,9 +55,9 @@
       </div>
       <form hidden>
         <label for="input"
-          >Paste 2–4,096 integers from 0 to 255, separated by commas or
-          whitespace. Samples stay in this tab.</label
-        ><textarea id="input" rows="3" maxlength="30000"></textarea>
+          >Paste 2–4,096 readings from 0 to 255 (decimals allowed), separated by
+          commas or whitespace. Samples stay in this tab.</label
+        ><textarea id="input" rows="3" maxlength="90000"></textarea>
         <div id="error" role="alert"></div>
         <button>Load signal</button>
         <button type="button" id="cancel">Cancel</button>
@@ -64,7 +65,7 @@
       <section aria-label="Signal comparison">
         <div class="legend">
           <span>Sample</span><span>Learning</span><span>Frozen</span
-          ><output id="readout"></output>
+          ><span id="rawKey" hidden>Raw</span><output id="readout"></output>
         </div>
         <svg
           id="chart"
@@ -80,6 +81,20 @@
             aria-label="Inspect cycle"
           /><button id="next" aria-label="Next cycle">→</button>
         </div>
+      </section>
+      <section id="audit" hidden aria-label="Precision audit">
+        <h2>Alarm cycles · chip → host check</h2>
+        <p id="auditTotals"></p>
+        <p id="evidence" role="status"></p>
+        <p>
+          The chart and pins show the chip. The host recalculates the score
+          using exact repeats before rounding. It keeps every spike and drift
+          event.
+          <a
+            href="https://github.com/Taz33m/tiny-sentinel/blob/main/benchmark/README.md"
+            >See the tradeoff ↗</a
+          >
+        </p>
       </section>
       <div id="results" aria-live="polite"></div>
       <aside>
